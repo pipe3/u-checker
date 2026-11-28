@@ -114,44 +114,81 @@ def _send(
     _append_to_sent(imap_connection, mime, sent_ordner)
 
 
+_UMLAUTE_ALS_GRUNDBUCHSTABE = str.maketrans({"ä": "a", "ö": "o", "ü": "u"})
+
+
+def _namens_sortierschluessel(person: Person) -> tuple:
+    """Alphabetisch nach Nachname, dann Vorname.
+
+    Ohne Unterschied zwischen Groß- und Kleinschreibung; Umlaute zählen wie der
+    Grundbuchstabe, ß wie ss (casefold).
+    """
+    def norm(text: str) -> str:
+        return text.casefold().translate(_UMLAUTE_ALS_GRUNDBUCHSTABE)
+
+    return (norm(person.nachname), norm(person.vorname))
+
+
 def _build_zusammenfassung(
     persons: List[Person],
     zusammenfassung_an: list,
     template: Optional[str] = None,
     betreff: Optional[str] = None,
+    typ_reihenfolge: Optional[List[str]] = None,
 ) -> dict:
+    """Baut die Übersichtsmail: ein Block je Prüfungstyp, darin ABGELAUFEN vor WARNUNG,
+    jeweils alphabetisch.
+
+    Die Blöcke stehen in der Reihenfolge von `typ_reihenfolge` (Feld „Aktive
+    Prüfungstypen“); Typen, die dort fehlen, kommen alphabetisch ans Ende.
+    Überschrift eines Blocks ist die MP-Feuer-Beschreibung des Typs.
+    """
     effective_template = template if template is not None else DEFAULT_ZUSAMMENFASSUNG_TEMPLATE
     effective_betreff = betreff if betreff is not None else DEFAULT_ZUSAMMENFASSUNG_BETREFF
     heute = date.today()
 
-    eintraege = []
+    nach_typ: dict = {}
     for person in persons:
-        for p in person.pruefungen:
-            eintraege.append((person, p))
-    eintraege.sort(key=lambda x: x[1].datum)
+        for pr in person.pruefungen:
+            nach_typ.setdefault(pr.typ, []).append((person, pr))
 
-    abgelaufen = [(p, pr) for p, pr in eintraege if pr.status == "abgelaufen"]
-    warnungen = [(p, pr) for p, pr in eintraege if pr.status == "warnung"]
+    reihenfolge = [t for t in (typ_reihenfolge or []) if t in nach_typ]
+    reihenfolge += sorted(t for t in nach_typ if t not in reihenfolge)
 
     zeilen = []
-    if abgelaufen:
-        zeilen.append("ABGELAUFEN:")
-        for person, pr in abgelaufen:
-            zeilen.append(f"  - {person.nachname}, {person.vorname}: {pr.beschreibung} – {pr.datum.strftime('%d.%m.%Y')}")
-        zeilen.append("")
+    anzahl_abgelaufen = 0
+    anzahl_warnung = 0
+    for typ in reihenfolge:
+        eintraege = sorted(
+            nach_typ[typ],
+            key=lambda e: (_namens_sortierschluessel(e[0]), e[1].datum),
+        )
+        abgelaufen = [(p, pr) for p, pr in eintraege if pr.status == "abgelaufen"]
+        warnungen = [(p, pr) for p, pr in eintraege if pr.status == "warnung"]
+        anzahl_abgelaufen += len(abgelaufen)
+        anzahl_warnung += len(warnungen)
 
-    if warnungen:
-        zeilen.append("WARNUNG:")
-        for person, pr in warnungen:
-            tage = (pr.datum - heute).days
-            zeilen.append(f"  - {person.nachname}, {person.vorname}: {pr.beschreibung} – {pr.datum.strftime('%d.%m.%Y')} (in {tage} Tagen)")
+        if zeilen:
+            zeilen.append("")
+        zeilen.append(eintraege[0][1].beschreibung or typ)
+
+        if abgelaufen:
+            zeilen.append("  ABGELAUFEN:")
+            for person, pr in abgelaufen:
+                zeilen.append(f"    - {person.nachname}, {person.vorname} – {pr.datum.strftime('%d.%m.%Y')}")
+
+        if warnungen:
+            zeilen.append("  WARNUNG:")
+            for person, pr in warnungen:
+                tage = (pr.datum - heute).days
+                zeilen.append(f"    - {person.nachname}, {person.vorname} – {pr.datum.strftime('%d.%m.%Y')} (in {tage} Tagen)")
 
     body = effective_template.format(
         datum=heute.strftime("%d.%m.%Y"),
         zusammenfassung="\n".join(zeilen),
         anzahl_personen=len(persons),
-        anzahl_abgelaufen=len(abgelaufen),
-        anzahl_warnung=len(warnungen),
+        anzahl_abgelaufen=anzahl_abgelaufen,
+        anzahl_warnung=anzahl_warnung,
     )
     return {
         "to": zusammenfassung_an,
@@ -250,6 +287,7 @@ def send_summary(
     zusammenfassung_an: Optional[List[str]] = None,
     zusammenfassung_betreff: Optional[str] = None,
     zusammenfassung_template: Optional[str] = None,
+    typ_reihenfolge: Optional[List[str]] = None,
     imap_connection=None,
     sent_ordner: Optional[str] = None,
 ):
@@ -263,6 +301,7 @@ def send_summary(
         effective_zusammenfassung_an,
         template=zusammenfassung_template,
         betreff=zusammenfassung_betreff,
+        typ_reihenfolge=typ_reihenfolge,
     )
 
     if dry_run:
