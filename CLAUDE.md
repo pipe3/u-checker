@@ -58,7 +58,7 @@ In MP-Feuer wird nur die private E-Mail-Adresse gepflegt. `E-Mail gesch.` ist le
 ```
 SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
 KOMMANDANTEN_CC   # kommagetrennte Adressen für CC bei abgelaufenen Prüfungen
-WARN_DAYS         # Warnfrist in Tagen (Standard: 90)
+WARN_DAYS         # Standard-Warnfrist in Tagen (Standard: 90); Fristen je Prüfungstyp nur in den Einstellungen
 PRUEFUNGSTYPEN    # kommagetrennt (Standard: G25, erweiterbar auf G26, FSK, ...)
 ```
 

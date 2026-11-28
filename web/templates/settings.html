@@ -20,6 +20,8 @@
   button[type="submit"]:hover { background: #0b5ed7; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; }
   @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+  .warnfrist-typen { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 0 1rem; }
+  .warnfrist-typen label { font-weight: 400; }
   hr { margin: 2rem 0; border: none; border-top: 1px solid #ddd; }
   .abschnitt-titel { font-size: 1.05rem; margin-bottom: 0.75rem; color: #444; font-weight: 600; }
   .abschnitt-hint { font-size: 0.85rem; color: #555; margin-bottom: 0.75rem; }
@@ -97,9 +99,9 @@
   <h2>Prüfungsparameter</h2>
   <div class="grid-2">
     <div class="field">
-      <label for="warn_days">Warnfrist (Tage)</label>
+      <label for="warn_days">Standard-Warnfrist (Tage)</label>
       <input type="number" id="warn_days" name="warn_days" value="{{ cfg.warn_days }}" min="1" max="365" placeholder="90">
-      <p class="hint">Wie viele Tage vor Ablauf wird gewarnt?</p>
+      <p class="hint">Wie viele Tage vor Ablauf wird gewarnt? Gilt für jeden Prüfungstyp ohne eigene Warnfrist.</p>
     </div>
     <div class="field">
       <label for="pruefungstypen">Aktive Prüfungstypen</label>
@@ -107,6 +109,21 @@
       <p class="hint">Kommagetrennte Kurzbezeichnungen aus MP-Feuer.</p>
     </div>
   </div>
+  {% if pruefungstypen_liste %}
+  <div class="field">
+    <label>Warnfrist je Prüfungstyp (Tage)</label>
+    <div class="warnfrist-typen">
+      {% for typ in pruefungstypen_liste %}
+      {% set feld = warnfrist_typ_prefix ~ typ %}
+      <div>
+        <label for="{{ feld }}">{{ typ }}</label>
+        <input type="number" id="{{ feld }}" name="{{ feld }}" value="{{ cfg.get(feld, '') }}" min="1" max="365" placeholder="{{ cfg.warn_days }}">
+      </div>
+      {% endfor %}
+    </div>
+    <p class="hint">Leer = Standard-Warnfrist. Zum Beispiel eine kürzere Frist für die halbjährliche Führerscheinkontrolle (FSK). Ein neu eingetragener Prüfungstyp bekommt sein Feld nach dem Speichern.</p>
+  </div>
+  {% endif %}
 
   <h2>Archiv</h2>
   <div class="field">

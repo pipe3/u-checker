@@ -6,10 +6,15 @@
 Eine aktive Person in der Feuerwehr, die im XLS-Export aus MP-Feuer enthalten ist und das Flag `bei EI anzeigen = Ja` trägt. Ausgeschiedene oder nicht-einsatzrelevante Personen (Flag = `Nein`) sind keine Mitglieder im Sinne dieser App – sie werden vollständig ignoriert. Eindeutig identifiziert durch die `Pers.-Nr.`.
 
 ### Prüfung
-Eine einzelne Untersuchungsfälligkeit eines Mitglieds für einen bestimmten Prüfungstyp (z.B. G25, G26). Eine Prüfung hat ein Fälligkeitsdatum und einen Status: `warnung` (innerhalb der Warnfrist) oder `abgelaufen`. Historische Einträge (OK = Ja) sind keine Prüfungen – sie existieren in der App nicht.
+Eine einzelne Untersuchungsfälligkeit eines Mitglieds für einen bestimmten Prüfungstyp (z.B. G25, G26). Eine Prüfung hat ein Fälligkeitsdatum und einen Status: `warnung` (innerhalb der Warnfrist ihres Prüfungstyps) oder `abgelaufen`. Historische Einträge (OK = Ja) sind keine Prüfungen – sie existieren in der App nicht.
 
 ### Prüfungstyp
-Die Kurzbezeichnung einer Untersuchungskategorie (z.B. `G25`, `G26`, `FSK`). Welche Typen aktiv geprüft werden, ist konfigurierbar. Nicht konfigurierte Typen werden beim Import ignoriert.
+Die Kurzbezeichnung einer Untersuchungskategorie aus MP-Feuer. Welche Typen aktiv geprüft werden, ist konfigurierbar. Nicht konfigurierte Typen werden beim Import ignoriert. Im Einsatz sind:
+- `G25` und `G26` – arbeitsmedizinische Untersuchungen beim Arzt.
+- `FSK` – die **Führerscheinkontrolle**: eine Sichtprüfung des Führerscheins, die alle 6 Monate fällig ist. Keine ärztliche Untersuchung. Nicht zu verwechseln mit der G25-Untersuchung, deren Beschreibung in MP-Feuer ebenfalls „Führerschein“ enthält.
+
+### Warnfrist
+Die Anzahl Tage vor dem Fälligkeitsdatum, ab der eine Prüfung als `warnung` gilt. Davor ist sie nicht fällig und erscheint nirgends. Jeder Prüfungstyp kann eine eigene Warnfrist haben, etwa eine kürzere für die halbjährliche Führerscheinkontrolle als für die G25- und G26-Untersuchungen. Ohne eigenen Wert gilt für einen Typ die **Standard-Warnfrist**. Die Warnfrist entscheidet nur zwischen „nicht fällig“ und `warnung`; ob eine Prüfung `abgelaufen` ist, hängt allein am Fälligkeitsdatum.
 
 ### Verifikation
 Der Prozess, mit dem bestätigt wird, dass eine E-Mail-Adresse eines Mitglieds noch aktiv und erreichbar ist. Eine Verifikation besteht aus dem Versand einer Verifikationsmail und dem Abwarten einer Antwort. Nicht zu verwechseln mit einer inhaltlichen Prüfung der Identität – es wird nur geprüft, ob die Adresse funktioniert.

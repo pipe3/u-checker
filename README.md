@@ -36,7 +36,7 @@ Die Web-App ist danach unter `http://localhost:5000` erreichbar. Das Volume unte
 | `SMTP_FROM` | Absender-Adresse |
 | `KOMMANDANTEN_CC` | CC-Adressen bei abgelaufenen Untersuchungen (kommagetrennt) |
 | `ZUSAMMENFASSUNG_AN` | Empfänger der Gesamtübersicht aller Fälligkeiten (kommagetrennt) |
-| `WARN_DAYS` | Warnfrist in Tagen (Standard: 90) |
+| `WARN_DAYS` | Startwert der Standard-Warnfrist in Tagen (Standard: 90). Abweichende Fristen je Prüfungstyp werden in den Einstellungen gesetzt |
 | `PRUEFUNGSTYPEN` | Zu prüfende Typen aus MP-Feuer (kommagetrennt, Standard: G25) |
 | `IMAP_HOST` | IMAP-Server für den Nachweis-Abruf |
 | `IMAP_PORT` | IMAP-Port (Standard: 993) |

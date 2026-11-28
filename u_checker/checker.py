@@ -53,12 +53,22 @@ def _xl_to_date(wb: xlrd.Book, val) -> Optional[date]:
     return date(t[0], t[1], t[2])
 
 
+def warnfrist_fuer(typ: str, warn_days: int, warn_days_je_typ: Optional[Dict[str, int]] = None) -> int:
+    """Warnfrist eines Prüfungstyps: der eigene Wert, sonst die Standard-Warnfrist."""
+    return (warn_days_je_typ or {}).get(typ, warn_days)
+
+
 def check_examinations(
     filepath: str,
     *,
     warn_days: Optional[int] = None,
     pruefungstypen: Optional[List[str]] = None,
+    warn_days_je_typ: Optional[Dict[str, int]] = None,
 ) -> List[Person]:
+    """Liefert alle Mitglieder mit E-Mail-Adresse, die mindestens eine fällige Prüfung haben.
+
+    `warn_days` ist die Standard-Warnfrist; `warn_days_je_typ` überschreibt sie pro Prüfungstyp.
+    """
     effective_warn_days = warn_days if warn_days is not None else WARN_DAYS
     effective_pruefungstypen = pruefungstypen if pruefungstypen is not None else PRUEFUNGSTYPEN
 
@@ -103,9 +113,10 @@ def check_examinations(
         datum = latest["datum"]
         row = latest["row"]
 
+        frist = warnfrist_fuer(typ, effective_warn_days, warn_days_je_typ)
         if datum <= heute:
             status = "abgelaufen"
-        elif datum <= heute + timedelta(days=effective_warn_days):
+        elif datum <= heute + timedelta(days=frist):
             status = "warnung"
         else:
             continue
