@@ -311,6 +311,20 @@ def test_senden_ruft_send_summary_auf(client, tmp_path):
     mock_summary.assert_called_once()
 
 
+def test_senden_reicht_typ_reihenfolge_an_send_summary(client, tmp_path):
+    """Issue #55: Die Blöcke der Übersicht folgen dem Feld „Aktive Prüfungstypen“."""
+    client.post("/settings", data={"warn_days": "90", "pruefungstypen": "G25, G26 ,FSK"})
+    (tmp_path / "latest.xls").write_bytes(b"dummy")
+    persons = [_person("001", "Max", "Muster", [_abgelaufen()])]
+
+    with patch("web.app._analyse_faelligkeiten", return_value=(persons, [])), \
+         patch("web.app.send_notifications", return_value=1), \
+         patch("web.app.send_summary") as mock_summary:
+        client.post("/faelligkeiten/senden", data={"pers_nr": ["001"]})
+
+    assert mock_summary.call_args.kwargs["typ_reihenfolge"] == ["G25", "G26", "FSK"]
+
+
 def test_senden_flash_meldung_mit_anzahl(client, tmp_path):
     (tmp_path / "latest.xls").write_bytes(b"dummy")
     persons = [_person("001", "Max", "Muster", [_abgelaufen()])]

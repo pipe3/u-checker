@@ -1370,6 +1370,7 @@ def faelligkeiten_senden():
             zusammenfassung_an=zusammenfassung_an,
             zusammenfassung_betreff=zusammenfassung_betreff,
             zusammenfassung_template=zusammenfassung_template,
+            typ_reihenfolge=pruefungstypen,
             imap_connection=imap_conn,
             sent_ordner=sent_ordner,
         )
