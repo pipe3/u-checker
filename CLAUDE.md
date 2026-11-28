@@ -14,6 +14,17 @@ Web-App-Code liegt unter `web/` (`app.py`, `imap_poller.py`, `scheduler.py`, `pd
 
 ---
 
+## Öffentliches Repo
+
+Das Repo ist auf GitHub öffentlich. Code, Tests, Commit-Nachrichten, Issues und Pull Requests sind für alle sichtbar.
+
+- Darin stehen **keine** echten Namen von Mitgliedern, keine echten Mailadressen, Hostnamen, IP-Adressen oder Zugangsdaten und kein Ortsname.
+- Testdaten nur mit Platzhaltern wie `Max Mustermann` und `example.com`.
+- MP-Feuer-Exporte und Inhalte daraus werden nie committet und nie in Issues zitiert, auch nicht als Fehlerbeispiel.
+- Vor `gh issue create` und `gh pr create` den Text darauf prüfen.
+
+---
+
 ## Warum bestimmte Entscheidungen so getroffen wurden
 
 ### Nur `OK = Nein` Zeilen prüfen
