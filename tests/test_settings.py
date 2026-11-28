@@ -163,7 +163,7 @@ def test_senden_nutzt_warn_days_aus_db(client, tmp_path):
     ])
     captured_analyse = {}
 
-    def mock_analyse(xls_path, warn_days, pruefungstypen):
+    def mock_analyse(xls_path, warn_days, pruefungstypen, warn_days_je_typ=None):
         captured_analyse["warn_days"] = warn_days
         captured_analyse["pruefungstypen"] = pruefungstypen
         return [person], []

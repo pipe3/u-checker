@@ -307,6 +307,31 @@ def _safe_int(val, default: int) -> int:
         return default
 
 
+# Settings-Key-Präfix für die Warnfrist je Prüfungstyp, z.B. "warn_days_typ_FSK".
+# Leer oder fehlend = Standard-Warnfrist ("warn_days").
+WARNFRIST_TYP_PREFIX = "warn_days_typ_"
+
+
+def _pruefungstypen(cfg: dict) -> list:
+    """Aktive Prüfungstypen in der Reihenfolge des Einstellungsfelds."""
+    return [t.strip() for t in (cfg.get("pruefungstypen") or "G25").split(",") if t.strip()]
+
+
+def _warnfristen(cfg: dict, pruefungstypen: list) -> tuple:
+    """Liefert (Standard-Warnfrist, {Typ: eigene Warnfrist}).
+
+    Berücksichtigt nur aktive Typen mit gesetztem, gültigem eigenen Wert. Werte
+    von Typen, die nicht mehr aktiv sind, bleiben gespeichert, wirken aber nicht.
+    """
+    standard = _safe_int(cfg.get("warn_days"), 90)
+    je_typ = {}
+    for typ in pruefungstypen:
+        wert = (cfg.get(WARNFRIST_TYP_PREFIX + typ) or "").strip()
+        if re.fullmatch(r"[0-9]{1,3}", wert):
+            je_typ[typ] = int(wert)
+    return standard, je_typ
+
+
 def archiv_cleanup(archiv_tage: Optional[int] = None) -> int:
     """Löscht ERLEDIGT-Tasks, deren erledigt_am älter als archiv_tage Tage ist."""
     if archiv_tage is None:
@@ -1001,7 +1026,12 @@ def upload_loeschen():
 @app.route("/settings", methods=["GET"])
 def settings_page():
     cfg = get_settings()
-    return render_template("settings.html", cfg=cfg)
+    return render_template(
+        "settings.html",
+        cfg=cfg,
+        pruefungstypen_liste=_pruefungstypen(cfg),
+        warnfrist_typ_prefix=WARNFRIST_TYP_PREFIX,
+    )
 
 
 @app.route("/settings", methods=["POST"])
@@ -1074,6 +1104,22 @@ def settings_save():
     if imap_sent and re.search(r'[\r\n"\\]', imap_sent):
         flash("Ungültiger IMAP-Sent-Ordnername: keine Zeilenumbrüche oder Anführungszeichen erlaubt.", "error")
         return redirect(url_for("settings_page"))
+
+    warnfristen_je_typ = {
+        key: request.form.get(key, "").strip()
+        for key in request.form
+        if key.startswith(WARNFRIST_TYP_PREFIX) and len(key) > len(WARNFRIST_TYP_PREFIX)
+    }
+    for key, wert in warnfristen_je_typ.items():
+        if wert and not (re.fullmatch(r"[0-9]{1,3}", wert) and 1 <= int(wert) <= 365):
+            typ = key[len(WARNFRIST_TYP_PREFIX):]
+            flash(
+                f"Ungültige Warnfrist für {typ}: „{wert}“. "
+                "Erlaubt ist eine ganze Zahl von 1 bis 365 oder ein leeres Feld (= Standard-Warnfrist).",
+                "error",
+            )
+            return redirect(url_for("settings_page"))
+    data.update(warnfristen_je_typ)
 
     save_settings(data)
 
@@ -1148,8 +1194,15 @@ def settings_smtp_test():
     return redirect(url_for("settings_page"))
 
 
-def _analyse_faelligkeiten(xls_path: str, warn_days: int, pruefungstypen: list) -> tuple:
+def _analyse_faelligkeiten(
+    xls_path: str,
+    warn_days: int,
+    pruefungstypen: list,
+    warn_days_je_typ: Optional[dict] = None,
+) -> tuple:
     """Returns (personen_mit_email, personen_ohne_email).
+
+    warn_days ist die Standard-Warnfrist, warn_days_je_typ überschreibt sie pro Prüfungstyp.
 
     personen_mit_email: list of Person (from check_examinations)
     personen_ohne_email: list of dicts {name, pruefungen: [{typ, status, datum (ISO str)}]}
@@ -1157,11 +1210,13 @@ def _analyse_faelligkeiten(xls_path: str, warn_days: int, pruefungstypen: list) 
     import xlrd
     from u_checker.checker import (
         COL_TYP, COL_OK, COL_EI_ANZEIGEN, COL_DATUM, COL_GUELTIG_BIS,
-        COL_PERS_NR, COL_VORNAME, COL_NACHNAME, COL_EMAIL, _xl_to_date,
+        COL_PERS_NR, COL_VORNAME, COL_NACHNAME, COL_EMAIL, _xl_to_date, warnfrist_fuer,
     )
 
     heute = date.today()
-    personen = check_examinations(xls_path, warn_days=warn_days, pruefungstypen=pruefungstypen)
+    personen = check_examinations(
+        xls_path, warn_days=warn_days, pruefungstypen=pruefungstypen, warn_days_je_typ=warn_days_je_typ,
+    )
 
     wb = xlrd.open_workbook(xls_path)
     sh = wb.sheets()[0]
@@ -1197,7 +1252,7 @@ def _analyse_faelligkeiten(xls_path: str, warn_days: int, pruefungstypen: list) 
             datum = latest["datum"]
             if datum <= heute:
                 status = "abgelaufen"
-            elif datum <= heute + timedelta(days=warn_days):
+            elif datum <= heute + timedelta(days=warnfrist_fuer(typ, warn_days, warn_days_je_typ)):
                 status = "warnung"
             else:
                 continue  # neuester Eintrag liegt außerhalb Warnfrist → nicht fällig
@@ -1264,11 +1319,13 @@ def faelligkeiten_analyse():
         return redirect(url_for("faelligkeiten"))
 
     cfg = get_settings()
-    warn_days = _safe_int(cfg.get("warn_days"), 90)
-    pruefungstypen = [t.strip() for t in (cfg.get("pruefungstypen") or "G25").split(",") if t.strip()]
+    pruefungstypen = _pruefungstypen(cfg)
+    warn_days, warn_days_je_typ = _warnfristen(cfg, pruefungstypen)
 
     try:
-        personen, ohne_email = _analyse_faelligkeiten(str(_xls_path()), warn_days, pruefungstypen)
+        personen, ohne_email = _analyse_faelligkeiten(
+            str(_xls_path()), warn_days, pruefungstypen, warn_days_je_typ,
+        )
     except Exception as e:
         flash(f"Fehler beim Analysieren: {e}", "error")
         return redirect(url_for("faelligkeiten"))
@@ -1313,8 +1370,8 @@ def faelligkeiten_senden():
         return redirect(url_for("faelligkeiten"))
 
     cfg = get_settings()
-    warn_days = _safe_int(cfg.get("warn_days"), 90)
-    pruefungstypen = [t.strip() for t in (cfg.get("pruefungstypen") or "G25").split(",") if t.strip()]
+    pruefungstypen = _pruefungstypen(cfg)
+    warn_days, warn_days_je_typ = _warnfristen(cfg, pruefungstypen)
     smtp_config = _build_smtp_config(cfg)
     kommandanten_cc = [e.strip() for e in (cfg.get("kommandanten_cc") or "").split(",") if e.strip()]
     zusammenfassung_an = [e.strip() for e in (cfg.get("zusammenfassung_an") or "").split(",") if e.strip()]
@@ -1324,7 +1381,7 @@ def faelligkeiten_senden():
     zusammenfassung_template = cfg.get("zusammenfassung_template") or _DEFAULT_ZUSAMMENFASSUNG_TEMPLATE
 
     try:
-        personen, _ = _analyse_faelligkeiten(str(_xls_path()), warn_days, pruefungstypen)
+        personen, _ = _analyse_faelligkeiten(str(_xls_path()), warn_days, pruefungstypen, warn_days_je_typ)
     except Exception as e:
         flash(f"Fehler beim Analysieren: {e}", "error")
         return redirect(url_for("faelligkeiten"))
